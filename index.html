@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classic Trance Sequencer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Share+Tech+Mono&display=swap');
+
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-purple: #b026ff;
+            --neon-pink: #ff007f;
+            --neon-light-purple: #e0b0ff;
+            --bg-dark: #0a0812;
+            --panel-bg: #141020;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #eee;
+            font-family: 'Share Tech Mono', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            text-shadow: 0 0 20px var(--neon-cyan);
+            color: var(--neon-cyan);
+            letter-spacing: 2px;
+        }
+
+        .sequencer-container {
+            background: var(--panel-bg);
+            border: 1px solid #2a2040;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 0 40px rgba(0, 243, 255, 0.15);
+            width: 100%;
+            max-width: 940px;
+        }
+
+        .btn {
+            background: #1a1528;
+            border: 1px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            padding: 8px 12px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.2s;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--neon-cyan);
+            color: #000;
+            box-shadow: 0 0 12px var(--neon-cyan);
+        }
+
+        .btn.active {
+            background: var(--neon-cyan);
+            color: #000;
+            box-shadow: 0 0 15px var(--neon-cyan);
+        }
+
+        /* Bar Selector Buttons */
+        .bar-btn {
+            border-color: #443b59;
+            color: #888;
+            background: #111;
+            min-width: 32px;
+        }
+        .bar-btn:hover {
+            border-color: var(--neon-purple);
+            color: var(--neon-purple);
+            background: #1a1528;
+            box-shadow: none;
+        }
+        .bar-btn.current {
+            border-color: var(--neon-purple);
+            background: var(--neon-purple);
+            color: #fff;
+            box-shadow: 0 0 10px var(--neon-purple);
+        }
+
+        .btn-purple { border-color: var(--neon-purple); color: var(--neon-purple); background: transparent; }
+        .btn-purple:hover { background: var(--neon-purple); color: #fff; box-shadow: 0 0 12px var(--neon-purple); }
+
+        .btn-danger { border-color: var(--neon-pink); color: var(--neon-pink); background: transparent; }
+        .btn-danger:hover { background: var(--neon-pink); color: #fff; box-shadow: 0 0 12px var(--neon-pink); }
+
+        select {
+            background: #1a1528;
+            color: var(--neon-cyan);
+            border: 1px solid var(--neon-cyan);
+            padding: 8px;
+            border-radius: 4px;
+            outline: none;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        input[type="range"] {
+            accent-color: var(--neon-cyan);
+            cursor: pointer;
+        }
+
+        /* Grid Setup */
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 80px repeat(16, 1fr);
+            gap: 4px;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+
+        .track-label {
+            font-size: 0.7rem;
+            color: #aaa;
+            font-weight: bold;
+            text-transform: uppercase;
+            text-align: right;
+            padding-right: 10px;
+        }
+
+        .step {
+            aspect-ratio: 1/1;
+            background: #1a1528;
+            border: 1px solid #2a2040;
+            border-radius: 2px;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.1s;
+            width: 100%;
+        }
+
+        .step.hidden-step {
+            display: none;
+        }
+
+        .step:hover { background: #2a2040; }
+        
+        /* Visual Beat Grouping (Step 0, 4, 8, 12...) */
+        .step:not(.hidden-step):nth-of-type(4n+2) {
+            border-left: 2px solid #555;
+        }
+
+        /* Track Colors */
+        .row-kick .step.active { background: var(--neon-cyan); box-shadow: 0 0 8px var(--neon-cyan); border-color: var(--neon-cyan); }
+        .row-snare .step.active { background: var(--neon-pink); box-shadow: 0 0 8px var(--neon-pink); border-color: var(--neon-pink); }
+        .row-hihat .step.active { background: var(--neon-purple); box-shadow: 0 0 8px var(--neon-purple); border-color: var(--neon-purple); }
+        .row-openhat .step.active { background: var(--neon-light-purple); box-shadow: 0 0 8px var(--neon-light-purple); border-color: var(--neon-light-purple); }
+
+        .step.playing {
+            transform: scale(1.1);
+            border: 2px solid #fff !important;
+            z-index: 10;
+        }
+
+        .indicator {
+            height: 6px;
+            background: #1a1528;
+            border-radius: 2px;
+            transition: background 0.05s;
+        }
+        .indicator.hidden-step { display: none; }
+        .indicator.active {
+            background: #fff;
+            box-shadow: 0 0 10px #fff;
+        }
+
+        /* Custom Scrollbar for container */
+        .custom-scroll::-webkit-scrollbar {
+            height: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #111;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .grid-layout { grid-template-columns: 50px repeat(16, 1fr); gap: 2px; }
+            .track-label { font-size: 0.55rem; padding-right: 4px; }
+            .sequencer-container { padding: 12px; }
+            .btn { padding: 6px 8px; font-size: 0.7rem; }
+            h1 { font-size: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="text-3xl font-bold mb-6 text-center">Classic Trance Sequencer</h1>
+
+    <div class="sequencer-container">
+        <!-- Main Controls -->
+        <div class="flex flex-col gap-6 mb-6">
+            
+            <!-- Top Row: Transport & Settings -->
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="flex gap-2">
+                    <button id="playBtn" class="btn">▶ PLAY</button>
+                    <button id="stopBtn" class="btn">■ STOP</button>
+                    <button id="clearBtn" class="btn btn-danger">CLEAR</button>
+                </div>
+
+                <div class="flex flex-wrap gap-4 items-center justify-center">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-gray-400">BPM</span>
+                        <input type="range" id="bpmSlider" min="120" max="160" value="138" class="w-24 sm:w-32">
+                        <span id="bpmVal" class="text-[var(--neon-cyan)] w-8 text-sm font-bold">138</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-gray-400">VOL</span>
+                        <input type="range" id="volSlider" min="0" max="100" value="80" class="w-20 sm:w-24">
+                    </div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button id="settingsBtn" class="btn btn-purple" title="MIDI Settings">⚙️ SETTINGS</button>
+                    <button id="exportBtn" class="btn" title="Download MIDI File">MIDI ↓</button>
+                </div>
+            </div>
+
+            <!-- Second Row: Bar Selection & Preset -->
+            <div class="flex flex-wrap items-center justify-between gap-4 bg-black/40 p-3 rounded-lg border border-[#2a2040]">
+                <!-- Bar Selectors -->
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-400 font-bold mr-1">BAR:</span>
+                    <button class="btn bar-btn current" data-bar="0">1</button>
+                    <button class="btn bar-btn" data-bar="1">2</button>
+                    <button class="btn bar-btn" data-bar="2">3</button>
+                    <button class="btn bar-btn" data-bar="3">4</button>
+                    
+                    <div class="h-6 w-px bg-gray-700 mx-2"></div>
+                    
+                    <label class="flex items-center cursor-pointer gap-2">
+                        <input type="checkbox" id="autoFollowCheck" checked class="accent-[var(--neon-cyan)]">
+                        <span class="text-xs text-gray-400 select-none">AUTO-FOLLOW</span>
+                    </label>
+                </div>
+
+                <select id="presetSelect" class="w-full sm:w-64 text-sm">
+                    <option value="" disabled>Load Trance Pattern...</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Pattern Info -->
+        <div class="mb-4 text-center">
+            <div id="patternName" class="text-[var(--neon-cyan)] font-bold text-lg mb-1">Pattern: Loading...</div>
+            <div id="descDisplay" class="text-gray-500 text-sm italic h-6 px-4 leading-snug"></div>
+        </div>
+
+        <!-- Sequencer Grid -->
+        <div class="overflow-x-auto pb-4 custom-scroll">
+            <div class="min-w-[650px]">
+                <!-- Indicators -->
+                <div class="grid-layout mb-2" id="indicators-row">
+                    <div></div> <!-- Spacer for labels -->
+                    <!-- JS will inject indicators here -->
+                </div>
+
+                <div id="grid-root">
+                    <!-- Rows will be injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MIDI Settings Modal -->
+    <div id="settingsModal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-[#141020] border border-[#3a2c5c] rounded-xl p-6 w-full max-w-md shadow-[0_0_40px_rgba(176,38,255,0.3)]">
+            <h2 class="text-2xl font-bold mb-2 text-[var(--neon-purple)] font-['Orbitron']">MIDI MAP SETTINGS</h2>
+            <p class="text-xs text-gray-400 mb-5 leading-relaxed">
+                エクスポートするMIDIノートを指定します。<br>
+                「C4」や「D#2」形式で入力してください。<br>
+                <span class="text-[var(--neon-cyan)]">(C4 = Note 60 / Roland Standard)</span>
+            </p>
+            
+            <div class="space-y-3" id="midiMappingContainer">
+                <!-- Inputs injected by JS -->
+            </div>
+
+            <div class="mt-8 flex justify-end gap-3">
+                <button id="cancelSettingsBtn" class="btn border-gray-500 text-gray-400 hover:bg-gray-800 hover:text-white">Cancel</button>
+                <button id="saveSettingsBtn" class="btn btn-purple">Save Config</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-8 text-gray-600 text-xs max-w-2xl text-center px-4">
+        <p>4-Bar (64 steps) Sequencer. Select Bars [1]-[4] to edit different sections.</p>
+        <p class="mt-2 text-gray-500">Optimized for Classic / Uplifting Trance rhythms.</p>
+    </div>
+
+    <script>
+        // --- AUDIO ENGINE ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        let masterGain;
+        let masterVol = 0.8;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+                masterGain = audioCtx.createGain();
+                masterGain.gain.value = masterVol;
+                masterGain.connect(audioCtx.destination);
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // --- SYNTHESIS (Trance Tuned) ---
+        const playKick = (time) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.connect(g); g.connect(masterGain);
+            // タイトでパンチのある909系キック
+            osc.frequency.setValueAtTime(150, time);
+            osc.frequency.exponentialRampToValueAtTime(40, time + 0.1);
+            g.gain.setValueAtTime(1, time);
+            g.gain.exponentialRampToValueAtTime(0.01, time + 0.4);
+            osc.start(time); osc.stop(time + 0.4);
+        };
+
+        const playSnare = (time) => {
+            // クラップ寄りのスネア
+            const bufSize = audioCtx.sampleRate * 0.25;
+            const buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+            
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            
+            const noiseFilter = audioCtx.createBiquadFilter();
+            noiseFilter.type = 'bandpass'; 
+            noiseFilter.frequency.value = 1500;
+            noiseFilter.Q.value = 0.8;
+
+            const noiseGain = audioCtx.createGain();
+            noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(masterGain);
+            
+            // クラップ特有のアタックを擬似的に作成
+            noiseGain.gain.setValueAtTime(0, time);
+            noiseGain.gain.linearRampToValueAtTime(0.8, time + 0.01);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, time + 0.2);
+            noise.start(time); noise.stop(time + 0.2);
+        };
+
+        const playHat = (time, open = false) => {
+            const bufSize = audioCtx.sampleRate * 0.3;
+            const buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+            
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'highpass'; 
+            filter.frequency.value = 8000;
+            
+            const g = audioCtx.createGain();
+            noise.connect(filter); filter.connect(g); g.connect(masterGain);
+            
+            const dur = open ? 0.25 : 0.05;
+            const vol = open ? 0.35 : 0.2;
+            
+            g.gain.setValueAtTime(vol, time);
+            g.gain.exponentialRampToValueAtTime(0.01, time + dur);
+            noise.start(time); noise.stop(time + dur);
+        };
+
+        // --- SEQUENCER LOGIC ---
+        const STEPS = 64; 
+        const BAR_LENGTH = 16;
+        
+        // トラック定義とデフォルトMIDIノートマッピング (Roland C4=60 基準)
+        const TRACKS = [
+            { id: 'openhat', label: 'Open Hat', color: 'row-openhat', midiNote: 46 }, // A#2
+            { id: 'hihat', label: 'Close Hat', color: 'row-hihat', midiNote: 42 },    // F#2
+            { id: 'snare', label: 'Clap/Snare', color: 'row-snare', midiNote: 39 },   // D#2 (Clap)
+            { id: 'kick', label: 'Kick', color: 'row-kick', midiNote: 36 }            // C2
+        ];
+
+        // Grid state: [row][step]
+        let gridState = Array(4).fill().map(() => Array(STEPS).fill(false));
+        
+        // State
+        let isPlaying = false;
+        let currentStep = 0;
+        let bpm = 138;
+        let timerID;
+        let nextNoteTime = 0.0;
+        let currentBarView = 0;
+        let autoFollow = true;
+        const lookahead = 25.0;
+        const scheduleAheadTime = 0.1;
+
+        // --- CLASSIC TRANCE PRESETS ---
+        const presets = [
+            {
+                name: "1. Classic Uplifting",
+                desc: "王道の4つ打ち。4小節目後半にスネアロールのフィルイン。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 58, 59, 60, 61, 62, 63],
+                ch: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            },
+            {
+                name: "2. Rolling 16ths",
+                desc: "16分音符で細かく刻む疾走感。4小節目にスネアとハットのフィル。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 60, 62, 63],
+                ch: [0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15, 16, 17, 19, 20, 21, 23, 24, 25, 27, 28, 29, 31, 32, 33, 35, 36, 37, 39, 40, 41, 43, 44, 45, 47, 48, 49, 51, 52, 53, 55, 56, 57, 59, 60, 61, 63],
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 60, 62]
+            },
+            {
+                name: "3. Tech Trance",
+                desc: "パーカッシブな硬質なグルーヴ。最後に変則的なスネア連打。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 27, 36, 44, 52, 57, 59, 60, 62],
+                ch: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62],
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            },
+            {
+                name: "4. Progressive Intro",
+                desc: "キックとハットだけの導入部。4小節目にキックのダダダンを追加。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 58, 60, 62, 63],
+                s: [],
+                ch: [0, 1, 4, 5, 8, 9, 12, 13, 16, 17, 20, 21, 24, 25, 28, 29, 32, 33, 36, 37, 40, 41, 44, 45, 48, 49, 52, 53, 56, 57, 60, 61],
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            },
+            {
+                name: "5. Hard Trance (Offbeat)",
+                desc: "裏拍のクローズドハット強調。4小節目にスネアとオープンハットのフィル。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 58, 60, 61, 62, 63],
+                ch: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62],
+                oh: [58, 62, 63]
+            },
+            {
+                name: "6. Psytrance (Gallop)",
+                desc: "16分音符のギャロップ。4小節目の最後にスネアの細かいロール。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 60, 61, 62, 63],
+                ch: Array.from({length: 64}, (_, i) => i).filter(i => i % 4 !== 0),
+                oh: [] 
+            },
+            {
+                name: "7. Psytrance (Full Rolling)",
+                desc: "フルパワーなグルーヴ。最後にキック連打で次の展開へ繋ぐ。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 61, 62, 63],
+                s: [4, 12, 20, 28, 36, 44, 52, 60],
+                ch: Array.from({length: 64}, (_, i) => i).filter(i => i % 4 !== 0 && i % 4 !== 2),
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            },
+            {
+                name: "8. Acid Groover",
+                desc: "アシッドベースに合うリズム。4小節目にスネアのフィルイン。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 27, 36, 44, 52, 58, 60, 61, 62],
+                ch: [0, 3, 6, 8, 11, 14, 16, 19, 22, 24, 27, 30, 32, 35, 38, 40, 43, 46, 48, 51, 54, 56, 59, 62],
+                oh: [2, 10, 18, 26, 34, 42, 50, 58]
+            },
+            {
+                name: "9. Epic Anthem",
+                desc: "クライマックス用。4小節目はゴーストスネアを隙間なく埋めて盛り上げる。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 56, 57, 58, 59, 60, 61, 62, 63],
+                ch: Array.from({length: 64}, (_, i) => i),
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            },
+            {
+                name: "10. Tech Trance (Tribal)",
+                desc: "トライバルなノリ。4小節目後半にパーカッシブな連打。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 7, 12, 20, 23, 28, 36, 39, 44, 52, 55, 58, 59, 60, 61, 62],
+                ch: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62],
+                oh: [2, 10, 18, 26, 34, 42, 50, 58]
+            },
+            {
+                name: "11. Classic Goa Trance",
+                desc: "オールドスクールなゴア。最後に16分スネアロール。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 60, 61, 62, 63],
+                ch: Array.from({length: 64}, (_, i) => i),
+                oh: []
+            },
+            {
+                name: "12. Driving 8ths",
+                desc: "ドライブ感のあるリズム。4小節目にスネアを散らす。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 58, 60, 62],
+                ch: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            },
+            {
+                name: "13. Minimal Trance (Deep)",
+                desc: "ディープでミニマルな構成。最後だけ軽くスネアを追加。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [12, 28, 44, 60, 62], 
+                ch: [0, 8, 16, 24, 32, 40, 48, 56],
+                oh: [14, 30, 46, 62]
+            },
+            {
+                name: "14. Progressive (Syncopated Hats)",
+                desc: "うねるようなハット。最後に変則的なスネアのフィルイン。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 58, 60, 61, 63],
+                ch: [1, 4, 7, 9, 12, 15, 17, 20, 23, 25, 28, 31, 33, 36, 39, 41, 44, 47, 49, 52, 55, 57, 60, 63],
+                oh: [2, 10, 18, 26, 34, 42, 50, 58]
+            },
+            {
+                name: "15. Vocal Trance (Standard)",
+                desc: "ボーカル用シンプルパターン。控えめなスネアフィル。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 60, 62, 63],
+                ch: [0, 8, 16, 24, 32, 40, 48, 56],
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            },
+            {
+                name: "16. Build-up 1 (Basic Snare Roll)",
+                desc: "ドロップに向けてスネアが8分→16分と細かくなっていくビルドアップ。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [0, 4, 8, 12, 16, 20, 24, 28, 32, 34, 36, 38, 40, 42, 44, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63],
+                ch: [],
+                oh: []
+            },
+            {
+                name: "17. Build-up 2 (Intense 16ths)",
+                desc: "最初からスネアの16分連打が続く激しいビルドアップ。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: Array.from({length: 64}, (_, i) => i),
+                ch: [],
+                oh: [62]
+            },
+            {
+                name: "18. Build-up 3 (Kick & Snare Crescendo)",
+                desc: "キックとスネアがユニゾンで細かくなっていく最高潮の演出。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 34, 36, 38, 40, 42, 44, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63],
+                s: [0, 4, 8, 12, 16, 20, 24, 28, 32, 34, 36, 38, 40, 42, 44, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63],
+                ch: [],
+                oh: []
+            },
+            {
+                name: "19. Breakdown 1 (No Kick)",
+                desc: "キックを抜き、スネアとハットだけでリズムをキープするブレイクダウン。",
+                k: [],
+                s: [4, 12, 20, 28, 36, 44, 52, 60],
+                ch: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            },
+            {
+                name: "20. Breakdown 2 (Atmospheric)",
+                desc: "さらに音数を減らし、静寂を強調するアンビエントなブレイク。",
+                k: [],
+                s: [12, 28, 44, 60],
+                ch: [0, 16, 32, 48],
+                oh: [14, 30, 46, 62]
+            },
+            {
+                name: "21. Breakdown 3 (Half-time Snare)",
+                desc: "スネアを3拍目にだけ配置したハーフタイムフィール。ダブステップ的なノリ。",
+                k: [0, 16, 32, 48],
+                s: [8, 24, 40, 56],
+                ch: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                oh: []
+            },
+            {
+                name: "22. Hard Trance (Reverse Bass Match)",
+                desc: "リバースベース用。4小節目はキック連打で締めくくる。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 62, 63],
+                s: [4, 12, 20, 28, 36, 44, 52, 60],
+                ch: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62] 
+            },
+            {
+                name: "23. Tech Trance (Shuffle)",
+                desc: "テクニカルなビート。最後にシャッフルスネアのフィルイン。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 59, 60, 62, 63],
+                ch: [0, 3, 4, 7, 8, 11, 12, 15, 16, 19, 20, 23, 24, 27, 28, 31, 32, 35, 36, 39, 40, 43, 44, 47, 48, 51, 52, 55, 56, 59, 60, 63],
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            },
+            {
+                name: "24. Eurodance/Early Trance",
+                desc: "90年代初期のノリ。4小節目後半に「ダダダダン」のスネア追加。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 56, 58, 60, 62],
+                ch: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62],
+                oh: [6, 14, 22, 30, 38, 46, 54, 62] 
+            },
+            {
+                name: "25. Nu-Trance (Modern Tech)",
+                desc: "空間のあるテックトランス。最後にスネアのアクセント。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 60, 27, 59, 63],
+                ch: [2, 10, 18, 26, 34, 42, 50, 58],
+                oh: [6, 14, 22, 30, 38, 46, 54, 62]
+            },
+            {
+                name: "26. Balearic Trance",
+                desc: "イビザ系リラックスビート。最後にオープンハットとスネアの絡み。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 60, 61, 62],
+                ch: [0, 3, 6, 8, 11, 14, 16, 19, 22, 24, 27, 30, 32, 35, 38, 40, 43, 46, 48, 51, 54, 56, 59, 62],
+                oh: [60, 62]
+            },
+            {
+                name: "27. Progressive Breaks",
+                desc: "ブレイクビーツ風トランス。4小節目に細かいスネアのオカズ。",
+                k: [0, 6, 10, 16, 22, 26, 32, 38, 42, 48, 54, 58],
+                s: [4, 12, 20, 28, 36, 44, 52, 58, 60, 61, 62, 63],
+                ch: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62],
+                oh: [2, 10, 18, 26, 34, 42, 50, 58]
+            },
+            {
+                name: "28. Uplifting (Ghost Snares)",
+                desc: "疾走感のあるアプライフティング。最後の小節をスネアで埋め尽くす。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 7, 12, 15, 20, 23, 28, 31, 36, 39, 44, 47, 52, 55, 56, 57, 58, 59, 60, 61, 62, 63],
+                ch: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            },
+            {
+                name: "29. Hardstyle Intro",
+                desc: "威圧的なリズム。4小節目に力強いキックの連打。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 61, 62, 63],
+                s: [4, 8, 12, 20, 24, 28, 36, 40, 44, 52, 56, 60],
+                ch: [0, 16, 32, 48],
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            },
+            {
+                name: "30. The Finale (All In)",
+                desc: "全トラックを駆使したド派手なパターン。激しいスネアロール。",
+                k: [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60],
+                s: [4, 12, 20, 28, 36, 44, 52, 56, 58, 60, 61, 62, 63, 15, 31, 47],
+                ch: Array.from({length: 64}, (_, i) => i),
+                oh: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62]
+            }
+        ];
+
+        // --- MIDI NOTE UTILS ---
+        function noteNameToMidi(noteName) {
+            const regex = /^([a-gA-G]#?)(-?\d+)$/;
+            const match = noteName.trim().match(regex);
+            if (!match) return null;
+            
+            const noteStr = match[1].toUpperCase();
+            const octave = parseInt(match[2], 10);
+            const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+            const noteIndex = notes.indexOf(noteStr);
+            
+            if (noteIndex === -1) return null;
+            
+            // Roland standard: C4 = 60
+            const midi = (octave + 1) * 12 + noteIndex;
+            return (midi >= 0 && midi <= 127) ? midi : null;
+        }
+
+        function midiToNoteName(midi) {
+            if (midi < 0 || midi > 127) return "";
+            const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+            const octave = Math.floor(midi / 12) - 1;
+            const noteIndex = midi % 12;
+            return `${notes[noteIndex]}${octave}`;
+        }
+
+        // --- UI BUILDING ---
+        function createGrid() {
+            const root = document.getElementById('grid-root');
+            const indRow = document.getElementById('indicators-row');
+            root.innerHTML = '';
+            indRow.innerHTML = '';
+
+            // Spacer for label column
+            const spacer = document.createElement('div');
+            indRow.appendChild(spacer);
+
+            // 1. Create top indicators
+            for (let i = 0; i < STEPS; i++) {
+                const div = document.createElement('div');
+                div.className = 'indicator';
+                div.id = `ind-${i}`;
+                div.dataset.bar = Math.floor(i / 16);
+                if (div.dataset.bar != currentBarView) div.classList.add('hidden-step');
+                indRow.appendChild(div);
+            }
+
+            // 2. Create track rows
+            TRACKS.forEach((t, rowIdx) => {
+                const row = document.createElement('div');
+                row.className = `grid-layout ${t.color}`;
+                
+                const label = document.createElement('div');
+                label.className = 'track-label';
+                label.innerText = t.label;
+                row.appendChild(label);
+
+                for (let i = 0; i < STEPS; i++) {
+                    const step = document.createElement('div');
+                    step.className = 'step';
+                    step.id = `step-${rowIdx}-${i}`;
+                    step.dataset.bar = Math.floor(i / 16);
+                    
+                    if (Math.floor(i / 16) != currentBarView) {
+                        step.classList.add('hidden-step');
+                    }
+
+                    step.addEventListener('click', () => {
+                        gridState[rowIdx][i] = !gridState[rowIdx][i];
+                        step.classList.toggle('active', gridState[rowIdx][i]);
+                        document.getElementById('patternName').innerText = "Pattern: Manual Editing";
+                        document.getElementById('descDisplay').innerText = "Custom Pattern";
+                    });
+                    row.appendChild(step);
+                }
+                root.appendChild(row);
+            });
+        }
+
+        function renderSettingsUI() {
+            const container = document.getElementById('midiMappingContainer');
+            container.innerHTML = '';
+            
+            TRACKS.forEach((t, i) => {
+                const row = document.createElement('div');
+                row.className = 'flex justify-between items-center bg-[#1a1528] p-3 rounded border border-[#2a2040]';
+                
+                const label = document.createElement('span');
+                label.className = 'text-sm font-bold text-gray-300 w-24 tracking-wide';
+                label.innerText = t.label;
+                
+                const inputWrap = document.createElement('div');
+                inputWrap.className = 'flex items-center gap-3';
+                
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.id = `midiInput-${i}`;
+                input.className = 'w-16 bg-[#0a0812] border border-[#443b59] rounded px-2 py-1 text-center text-[var(--neon-cyan)] uppercase focus:border-[var(--neon-cyan)] focus:outline-none font-bold transition-colors';
+                input.value = midiToNoteName(t.midiNote);
+                
+                const numDisplay = document.createElement('span');
+                numDisplay.className = 'text-xs text-gray-500 w-10 text-right';
+                numDisplay.id = `midiNum-${i}`;
+                numDisplay.innerText = `(${t.midiNote})`;
+
+                // Realtime Validation
+                input.addEventListener('input', (e) => {
+                    const val = e.target.value;
+                    const midi = noteNameToMidi(val);
+                    if (midi !== null) {
+                        input.classList.remove('border-[var(--neon-pink)]', 'text-[var(--neon-pink)]');
+                        input.classList.add('border-[#443b59]', 'text-[var(--neon-cyan)]');
+                        numDisplay.innerText = `(${midi})`;
+                    } else {
+                        input.classList.add('border-[var(--neon-pink)]', 'text-[var(--neon-pink)]');
+                        input.classList.remove('border-[#443b59]', 'text-[var(--neon-cyan)]');
+                        numDisplay.innerText = '(Err)';
+                    }
+                });
+
+                inputWrap.appendChild(input);
+                inputWrap.appendChild(numDisplay);
+                row.appendChild(label);
+                row.appendChild(inputWrap);
+                container.appendChild(row);
+            });
+        }
+
+        function switchBarView(barIdx) {
+            currentBarView = parseInt(barIdx);
+            
+            document.querySelectorAll('.bar-btn').forEach(btn => {
+                btn.classList.toggle('current', parseInt(btn.dataset.bar) === currentBarView);
+            });
+
+            const elements = document.querySelectorAll('.step, .indicator');
+            elements.forEach(el => {
+                if (el.dataset.bar == currentBarView) {
+                    el.classList.remove('hidden-step');
+                } else {
+                    el.classList.add('hidden-step');
+                }
+            });
+        }
+
+        function loadPreset(idx) {
+            const p = presets[idx];
+            gridState = Array(4).fill().map(() => Array(STEPS).fill(false));
+            
+            if(p.oh) p.oh.forEach(s => { if(s < STEPS) gridState[0][s] = true; });
+            if(p.ch) p.ch.forEach(s => { if(s < STEPS) gridState[1][s] = true; });
+            if(p.s)  p.s.forEach(s => { if(s < STEPS) gridState[2][s] = true; });
+            if(p.k)  p.k.forEach(s => { if(s < STEPS) gridState[3][s] = true; });
+
+            updateGridUI();
+            document.getElementById('patternName').innerText = `Pattern: ${p.name}`;
+            document.getElementById('descDisplay').innerText = p.desc;
+        }
+
+        function updateGridUI() {
+            for (let r = 0; r < 4; r++) {
+                for (let c = 0; c < STEPS; c++) {
+                    const el = document.getElementById(`step-${r}-${c}`);
+                    if(el) el.classList.toggle('active', gridState[r][c]);
+                }
+            }
+        }
+
+        // --- SCHEDULER ---
+        function scheduleNote(step, time) {
+            setTimeout(() => {
+                requestAnimationFrame(() => {
+                    const stepBar = Math.floor(step / 16);
+                    if (autoFollow && stepBar !== currentBarView) {
+                        switchBarView(stepBar);
+                    }
+
+                    document.querySelectorAll('.indicator.active').forEach(el => el.classList.remove('active'));
+                    document.querySelectorAll('.step.playing').forEach(el => el.classList.remove('playing'));
+                    
+                    const ind = document.getElementById(`ind-${step}`);
+                    if (ind) ind.classList.add('active');
+                    
+                    for (let r = 0; r < 4; r++) {
+                        const s = document.getElementById(`step-${r}-${step}`);
+                        if (s && gridState[r][step]) s.classList.add('playing');
+                    }
+                });
+            }, (time - audioCtx.currentTime) * 1000);
+
+            if (gridState[0][step]) playHat(time, true);
+            if (gridState[1][step]) playHat(time, false);
+            if (gridState[2][step]) playSnare(time);
+            if (gridState[3][step]) playKick(time);
+        }
+
+        function scheduler() {
+            while (nextNoteTime < audioCtx.currentTime + scheduleAheadTime) {
+                scheduleNote(currentStep, nextNoteTime);
+                const secondsPerBeat = 60.0 / bpm;
+                nextNoteTime += 0.25 * secondsPerBeat; 
+                currentStep = (currentStep + 1) % STEPS;
+            }
+            if (isPlaying) {
+                timerID = setTimeout(scheduler, lookahead);
+            }
+        }
+
+        // --- MIDI EXPORT ---
+        function exportMIDI() {
+            const PPQ = 480;
+            const stepTicks = 120; // 16th note
+
+            let events = [];
+            for (let s = 0; s < STEPS; s++) {
+                const tick = s * stepTicks;
+                for (let r = 0; r < 4; r++) {
+                    if (gridState[r][s]) {
+                        // Use mapped MIDI note
+                        const midiNote = TRACKS[r].midiNote;
+                        events.push({ tick: tick, type: 0x90, note: midiNote, vel: 100 });
+                        events.push({ tick: tick + 60, type: 0x80, note: midiNote, vel: 0 }); // Note off duration
+                    }
+                }
+            }
+            
+            events.sort((a, b) => a.tick - b.tick);
+
+            let track = [];
+            let lastTick = 0;
+            events.forEach(e => {
+                let delta = e.tick - lastTick;
+                if (delta > 127) { 
+                    while (delta > 127) {
+                        track.push(((delta >> 7) & 0x7F) | 0x80);
+                        delta &= 0x7F; 
+                    }
+                }
+                track.push(delta);
+                track.push(e.type | 0x09); // CH 10 (0x09 is zero-indexed)
+                track.push(e.note); 
+                track.push(e.vel);
+                lastTick = e.tick;
+            });
+            track.push(0x00, 0xFF, 0x2F, 0x00); // End of track
+
+            const header = [0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, (PPQ >> 8) & 0xFF, PPQ & 0xFF];
+            const trkHeader = [0x4D, 0x54, 0x72, 0x6B, (track.length >> 24) & 0xFF, (track.length >> 16) & 0xFF, (track.length >> 8) & 0xFF, track.length & 0xFF];
+            const fileData = new Uint8Array([...header, ...trkHeader, ...track]);
+
+            const blob = new Blob([fileData], { type: 'audio/midi' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); 
+            a.href = url; 
+            a.download = `trance_pattern_${bpm}bpm.mid`; 
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // --- INIT & EVENT LISTENERS ---
+        window.addEventListener('load', () => {
+            createGrid();
+            renderSettingsUI();
+            
+            // Bar Selectors
+            document.querySelectorAll('.bar-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => switchBarView(e.target.dataset.bar));
+            });
+
+            document.getElementById('autoFollowCheck').addEventListener('change', (e) => {
+                autoFollow = e.target.checked;
+            });
+
+            // Presets
+            const sel = document.getElementById('presetSelect');
+            presets.forEach((p, i) => {
+                const opt = document.createElement('option');
+                opt.value = i; opt.innerText = p.name; sel.appendChild(opt);
+            });
+            sel.addEventListener('change', (e) => loadPreset(e.target.value));
+
+            // Settings Modal Logic
+            const modal = document.getElementById('settingsModal');
+            document.getElementById('settingsBtn').addEventListener('click', () => {
+                renderSettingsUI(); // refresh inputs
+                modal.classList.remove('hidden');
+            });
+            
+            document.getElementById('cancelSettingsBtn').addEventListener('click', () => {
+                modal.classList.add('hidden');
+            });
+
+            document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+                let hasError = false;
+                TRACKS.forEach((t, i) => {
+                    const input = document.getElementById(`midiInput-${i}`);
+                    const midi = noteNameToMidi(input.value);
+                    if (midi !== null) {
+                        t.midiNote = midi;
+                    } else {
+                        hasError = true;
+                    }
+                });
+                
+                if (!hasError) {
+                    modal.classList.add('hidden');
+                } else {
+                    // Small visual feedback for error
+                    const btn = document.getElementById('saveSettingsBtn');
+                    const oldText = btn.innerText;
+                    btn.innerText = "Error in Notes!";
+                    btn.classList.add('bg-[var(--neon-pink)]', 'border-[var(--neon-pink)]');
+                    setTimeout(() => {
+                        btn.innerText = oldText;
+                        btn.classList.remove('bg-[var(--neon-pink)]', 'border-[var(--neon-pink)]');
+                    }, 2000);
+                }
+            });
+
+            // Transport Controls
+            document.getElementById('playBtn').addEventListener('click', () => {
+                if (isPlaying) return;
+                initAudio();
+                isPlaying = true; currentStep = 0; nextNoteTime = audioCtx.currentTime + 0.1;
+                if (autoFollow) switchBarView(0);
+                scheduler();
+                document.getElementById('playBtn').classList.add('active');
+            });
+
+            document.getElementById('stopBtn').addEventListener('click', () => {
+                isPlaying = false; clearTimeout(timerID);
+                document.getElementById('playBtn').classList.remove('active');
+                document.querySelectorAll('.indicator.active').forEach(el => el.classList.remove('active'));
+                document.querySelectorAll('.step.playing').forEach(el => el.classList.remove('playing'));
+            });
+
+            document.getElementById('clearBtn').addEventListener('click', () => {
+                gridState = Array(4).fill().map(() => Array(STEPS).fill(false));
+                updateGridUI();
+                document.getElementById('patternName').innerText = "Empty Pattern";
+                document.getElementById('descDisplay').innerText = "";
+            });
+
+            document.getElementById('exportBtn').addEventListener('click', exportMIDI);
+
+            document.getElementById('bpmSlider').addEventListener('input', (e) => {
+                bpm = parseInt(e.target.value);
+                document.getElementById('bpmVal').innerText = bpm;
+            });
+
+            document.getElementById('volSlider').addEventListener('input', (e) => {
+                masterVol = e.target.value / 100;
+                if (masterGain && audioCtx) masterGain.gain.setValueAtTime(masterVol, audioCtx.currentTime);
+            });
+
+            // Load initial preset
+            loadPreset(0);
+        });
+    </script>
+</body>
+</html>
